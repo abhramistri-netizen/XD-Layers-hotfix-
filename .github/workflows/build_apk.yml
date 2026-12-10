@@ -1,0 +1,51 @@
+name: Build XD Layers Hotfix 1.0
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    # Repo-te source thakle setai, nahole root er zip khule niye build kore
+    - name: Prepare project
+      run: |
+        if [ -f settings.gradle.kts ]; then
+          echo "PROJECT_DIR=." >> "$GITHUB_ENV"
+        else
+          ZIP=$(find . -maxdepth 1 -iname '*.zip' | head -n1)
+          [ -z "$ZIP" ] && { echo "settings.gradle.kts ba .zip kichui nai"; exit 1; }
+          rm -rf project && mkdir project
+          unzip -o "$ZIP" -d project
+          SETTINGS=$(find project -name settings.gradle.kts | head -n1)
+          [ -z "$SETTINGS" ] && { echo "zip er bhitore project nai"; exit 1; }
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+        fi
+
+    - uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - uses: gradle/actions/setup-gradle@v3
+      with:
+        gradle-version: '8.5'
+
+    - name: Build APK
+      working-directory: ${{ env.PROJECT_DIR }}
+      run: gradle assembleDebug --no-daemon
+
+    - name: Rename APK
+      run: |
+        cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "XD Layers Hotfix 1.0.apk"
+        ls -lh "XD Layers Hotfix 1.0.apk"
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: XD Layers Hotfix 1.0
+        path: XD Layers Hotfix 1.0.apk
